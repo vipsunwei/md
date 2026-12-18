@@ -1,13 +1,22 @@
 {
+  "name": "md",
+  "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "docs:dev": "vitepress dev",
     "docs:build": "vitepress build",
-    "docs:build:staging": "vitepress build --mode=staging",
-    "docs:preview": "vitepress preview"
+    "docs:build:cloudflare": "vitepress build --mode=cloudflare",
+    "docs:preview": "vitepress preview",
+    "check:types": "tsc --noEmit"
   },
   "devDependencies": {
-    "minimist": "^1.2.8",
-    "vitepress": "^1.3.4"
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.48"
   }
 }
