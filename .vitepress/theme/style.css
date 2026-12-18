@@ -88,3 +88,93 @@
 .DocSearch {
   --docsearch-primary-color: var(--vp-c-brand) !important;
 }
+
+/**
+ * 大屏适配
+ * 默认主题容器上限 1440px、正文固定 688px，2K/4K 屏两侧会留下大片空白。
+ * 这里按屏幕宽度分层放宽容器、正文与右侧目录，行宽仍保持在舒适阅读区间内。
+ * -------------------------------------------------------------------------- */
+
+/* 1440px 以上：容器整体放宽一档 */
+@media (min-width: 1440px) {
+  :root {
+    --vp-layout-max-width: 1600px;
+    --vp-sidebar-width: 288px;
+  }
+
+  .VPDoc.has-aside .content-container {
+    max-width: 800px !important;
+  }
+
+  .VPDoc .aside {
+    max-width: 288px;
+  }
+
+  .VPDoc .aside-container,
+  .VPDoc .aside-curtain {
+    width: 256px;
+  }
+
+  .VPHome .container {
+    max-width: 1280px !important;
+  }
+}
+
+/* 1920px 以上：2K 屏 */
+@media (min-width: 1920px) {
+  :root {
+    --vp-layout-max-width: 1840px;
+    --vp-sidebar-width: 304px;
+  }
+
+  .VPDoc.has-aside .content-container {
+    max-width: 860px !important;
+  }
+
+  .VPDoc:not(.has-aside) .content {
+    max-width: 900px !important;
+  }
+
+  .VPDoc .aside {
+    max-width: 304px;
+  }
+
+  .VPDoc .aside-container,
+  .VPDoc .aside-curtain {
+    width: 272px;
+  }
+
+  .VPHome .container {
+    max-width: 1440px !important;
+  }
+}
+
+/* 2560px 以上：4K 屏 */
+@media (min-width: 2560px) {
+  :root {
+    --vp-layout-max-width: 2240px;
+    --vp-sidebar-width: 320px;
+  }
+
+  .VPDoc.has-aside .content-container {
+    max-width: 920px !important;
+  }
+
+  .VPDoc:not(.has-aside) .content {
+    max-width: 980px !important;
+  }
+
+  .VPDoc .aside {
+    max-width: 320px;
+  }
+
+  .VPDoc .aside-container,
+  .VPDoc .aside-curtain {
+    width: 288px;
+  }
+
+  .VPHome .container {
+    max-width: 1600px !important;
+  }
+}
+
