@@ -632,12 +632,15 @@ services:
 
 ## 变量与 .env
 
-Compose 支持在 YAML 里做变量替换, 变量来源优先级从高到低:
+Compose 支持在 YAML 里做变量替换, 优先级从高到低:
 
-1. 命令行 `--env-file` 指定的文件
-2. 当前 shell 的环境变量
-3. 项目根目录下的 `.env` 文件
-4. `compose.yaml` 同级目录的 `.env`
+1. 当前 shell 的环境变量(最高)
+2. 指定了 `--env-file` 时, 就是那个文件; 没有指定时才读项目目录下的 `.env`
+3. 两者都没有, 变量就是空值
+
+:::warning
+`--env-file` 是**替代**默认的 `.env`, 不是叠加. 所以写了 `--env-file .env.production` 之后, 项目目录的 `.env` 完全不参与替换.
+:::
 
 `.env`:
 
@@ -930,7 +933,27 @@ REDIS_PASSWORD=redis123
 ### app/Dockerfile
 
 ```Dockerfile
-FROM node:16-alpine
+# 开发阶段: 装全量依赖, 供 nodemon 这类开发工具使用
+FROM node:16-alpine AS development
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+
+EXPOSE 3000
+
+CMD ["npx", "nodemon", "src/index.js"]
+
+
+# 生产阶段: 放在最后, 它就是默认构建目标
+FROM node:16-alpine AS production
+
+# 对应 compose 里 build.args 的 NODE_ENV, 不声明会报 build-arg 未被消费
+ARG NODE_ENV=production
+ENV NODE_ENV=$NODE_ENV
 
 WORKDIR /app
 
@@ -943,6 +966,10 @@ EXPOSE 3000
 
 CMD ["node", "src/index.js"]
 ```
+
+:::tip
+两个阶段顺序不能反: 不指定 `target` 时, Compose 构建**最后一个**阶段, 也就是生产镜像. 本地开发靠下面的 `compose.override.yaml` 里 `target: development` 切到开发阶段.
+:::
 
 ### nginx/default.conf
 
@@ -1046,6 +1073,11 @@ services:
       retries: 10
       start_period: 30s
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     networks:
       - blog_net
 
@@ -1060,6 +1092,11 @@ services:
       timeout: 3s
       retries: 5
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     networks:
       - blog_net
 
@@ -1118,7 +1155,11 @@ docker compose up -d
 services:
   app:
     build:
+      # 切到 Dockerfile 里的 development 阶段, 才有 nodemon
       target: development
+    # 本地直接通过宿主机 3000 访问, 不用绕 Nginx
+    ports:
+      - "3000:3000"
     volumes:
       # 挂源码, 改完立即生效
       - ./app:/app

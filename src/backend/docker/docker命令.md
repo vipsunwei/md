@@ -1,3 +1,10 @@
+---
+title: Docker 命令
+aside: true
+tags:
+  - docker
+---
+
 # Docker 命令
 
 ## 核心概念
@@ -722,7 +729,7 @@ docker run -d --mount type=bind,src=/mnt/nginx/conf.d,dst=/etc/nginx/conf.d,read
 ```
 
 :::tip
-`-v` 的源路径以 `/` 开头就是绑定挂载, 不是以 `/` 开头就是具名卷. 用 `-v data:/xxx` 和 `-v ./data:/xxx` 行为完全不同, 别写错.
+`-v` 的源路径以 `/`、`./`、`../` 开头就是绑定挂载(用的是宿主机路径), 其余情况(像 `data`)才是具名卷. 用 `-v data:/xxx` 和 `-v ./data:/xxx` 行为完全不同, 别写错.
 :::
 
 ### 数据卷常用命令
@@ -854,7 +861,7 @@ VOLUME ["/data"]
 USER node
 
 # 元信息
-LABEL maintainer="908241555@qq.com"
+LABEL maintainer="maintainer@example.com"
 
 # 健康检查: 每 30 秒检查一次, 连续 3 次失败标记为 unhealthy
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
@@ -1047,7 +1054,7 @@ chown -R 1000:1000 /mnt/data
 ```
 
 ```bash
-systemctl daemon-reload
+# 改 daemon.json 不需要 daemon-reload, 直接重启 docker 即可
 systemctl restart docker
 
 # 验证是否生效
