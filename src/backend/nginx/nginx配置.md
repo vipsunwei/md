@@ -118,7 +118,7 @@ http {
 
     log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
                       '$status $body_bytes_sent "$http_referer" '
-                      '"$http_user_agent" "$http_x_forwarded_for" "$request_time"';
+                      '"$http_user_agent" "$http_x_forwarded_for" $request_time';
 
     access_log  /var/log/nginx/access.log  main;
 
@@ -170,9 +170,9 @@ location ^~ /static/ {
     root /data/www;
 }
 
-# 正则匹配, 区分大小写
-location ~ \.php$ {
-    proxy_pass http://php-fpm;
+# 正则匹配, 区分大小写(比如只代理 /api 下的版本化路径)
+location ~ ^/api/v[0-9]+/ {
+    proxy_pass http://127.0.0.1:3000;
 }
 
 # 正则匹配, 不区分大小写
@@ -391,9 +391,9 @@ gzip_static on;
 
 ```nginx
 # 带 hash 的静态资源: 强缓存一年, immutable 表示内容永不变化
+# 只留 add_header, 不要再叠加 expires, 否则响应里会出现两条 Cache-Control
 location ~* \.(js|css|woff2?|png|jpg|jpeg|gif|svg|ico)$ {
     root /usr/share/nginx/html;
-    expires 1y;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
 
@@ -452,7 +452,6 @@ server {
 
     # 1. 静态资源长缓存
     location ~* \.(js|css|woff2?|png|jpg|jpeg|gif|svg|ico)$ {
-        expires 1y;
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
@@ -487,7 +486,7 @@ server {
 `root` 和 `alias` 的区别是本篇最容易踩的坑:
 
 ```nginx
-# error_page 用 root: 实际找的是 /data/www/static/a.png
+# 用 root: 实际找的是 /data/www/static/a.png
 location /static/ {
     root /data/www;
 }
@@ -518,11 +517,16 @@ services:
       - ./dist:/usr/share/nginx/html:ro
       - ./nginx/logs:/var/log/nginx
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
 ```
 
 几个容器环境下的注意点:
 
-- 官方镜像自带 `/etc/nginx/conf.d/default.conf`, 挂载自己的配置时要么**同名覆盖**它, 要么先删掉它, 否则两个 `server` 都监听 80 会冲突.
+- 官方镜像自带 `/etc/nginx/conf.d/default.conf`, 挂载自己的配置时要么**同名覆盖**它, 要么先删掉它. 否则它仍然是**默认 server**, 没匹配到 `server_name` 的请求会落到它上面, 表现就是"访问域名进了 Nginx 欢迎页".
 - `proxy_pass http://127.0.0.1:3000` 在容器里指向的是 **Nginx 容器自己**, 要改成 compose 里的服务名, 比如 `http://app:3000`.
 - 改配置后用 `docker compose exec nginx nginx -t` 校验, 再 `nginx -s reload`.
 - 日志挂到宿主机方便排查, 同时配 `logging` 做大小限制, 否则日志会一直涨.
@@ -536,10 +540,12 @@ docker compose logs -f nginx
 ## 日志与状态码排查
 
 ```nginx
-# 在 log_format 里加 $request_time 和 $upstream_response_time
-log_format main '$remote_addr - [$time_local] "$request" $status '
+# 在 log_format 里补上 $request_time 和 $upstream_response_time
+# 注意保留 $remote_user, 否则后面的字段整体前移一位, 状态码就不是第 9 列了
+# 耗时字段不要加引号, 否则 awk 的 sort -rn 会把它当成 0
+log_format main '$remote_addr - $remote_user [$time_local] "$request" $status '
                 '$body_bytes_sent "$http_referer" "$http_user_agent" '
-                'rt=$request_time urt=$upstream_response_time';
+                '$request_time $upstream_response_time';
 
 access_log /var/log/nginx/access.log main;
 error_log  /var/log/nginx/error.log warn;
@@ -551,10 +557,10 @@ error_log  /var/log/nginx/error.log warn;
 # 实时看错误日志
 tail -f /var/log/nginx/error.log
 
-# 统计状态码分布
+# 统计状态码分布(状态码固定在第 9 列)
 awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c | sort -rn
 
-# 找最慢的请求
+# 找最慢的请求(最后一列是后端耗时; 没走上游时会打成 - , 排序时按 0 处理)
 awk '{print $NF, $0}' /var/log/nginx/access.log | sort -rn | head -20
 ```
 
@@ -576,7 +582,7 @@ awk '{print $NF, $0}' /var/log/nginx/access.log | sort -rn | head -20
 
 ```bash
 # 1. 后端真的在跑吗
-ss -tunlp | grep 3000
+ss -tunlp | grep ':3000\b'
 docker ps | grep app
 
 # 2. 从 Nginx 所在环境能不能连通上游
@@ -647,7 +653,7 @@ charset utf-8;
 
 ```bash
 # 看 80 端口被谁占了
-ss -tunlp | grep :80
+ss -tunlp | grep ':80\b'
 lsof -i:80
 
 # 看 Nginx 启动失败的具体原因
@@ -674,7 +680,7 @@ nginx -V                 # 版本 + 编译参数
 tail -f /var/log/nginx/error.log
 awk '{print $9}' /var/log/nginx/access.log | sort | uniq -c | sort -rn
 curl -I http://example.com
-ss -tunlp | grep :80
+ss -tunlp | grep ':80\b'
 
 # ===== Docker =====
 docker compose exec nginx nginx -t
@@ -690,7 +696,7 @@ docker compose exec nginx nginx -s reload
 - 负载均衡: `upstream` + `weight` / `ip_hash` / `least_conn` / `keepalive`
 - 长连接: `proxy_http_version 1.1` + `proxy_set_header Connection ""`
 - HTTPS: `listen 443 ssl` + `ssl_certificate` + `return 301 https://$host$request_uri`
-- 缓存: 带 hash 的资源 `expires 1y` + `immutable`, `index.html` 必须 `no-cache`
+- 缓存: 带 hash 的资源 `Cache-Control: max-age + immutable`, `index.html` 必须 `no-cache`
 - 上传: `client_max_body_size`
 - SPA: `try_files $uri $uri/ /index.html`
 - 压缩: `gzip on` + `gzip_types` + `gzip_static on`
