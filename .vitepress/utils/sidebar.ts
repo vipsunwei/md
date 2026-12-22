@@ -7,6 +7,7 @@ type SidebarItem = DefaultTheme.SidebarItem
 /** 目录名到侧边栏分组标题的映射，未声明的目录直接使用目录名 */
 const DIR_TITLES: Record<string, string> = {
   docker: 'Docker',
+  linux: 'Linux',
   nginx: 'Nginx',
   nodejs: 'Node.js'
 }
