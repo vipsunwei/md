@@ -178,3 +178,46 @@
   }
 }
 
+/**
+ * 简历页单独放宽: 只作用于 /jianli/ 下的页面, 不影响博客文章宽度
+ * -------------------------------------------------------------------------- */
+
+.resume-layout {
+  display: contents;
+}
+
+/* 顶部 banner 铺满正文列宽, 避免图片固有宽度比正文窄 */
+.resume-layout .VPDoc .content-container > div > p:first-of-type img {
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  .resume-layout .VPDoc .container {
+    max-width: 1280px !important;
+  }
+
+  .resume-layout .VPDoc .content {
+    flex: 0 1 880px !important;
+    max-width: 880px !important;
+  }
+
+  .resume-layout .VPDoc .content-container {
+    max-width: 880px !important;
+  }
+}
+
+@media (min-width: 1440px) {
+  .resume-layout .VPDoc .container {
+    max-width: 1560px !important;
+  }
+
+  .resume-layout .VPDoc .content {
+    flex: 0 1 1060px !important;
+    max-width: 1060px !important;
+  }
+
+  .resume-layout .VPDoc .content-container {
+    max-width: 1060px !important;
+  }
+}
+
